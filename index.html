@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube TV — Active Live TV Prototype</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ff0033'/><polygon points='12,9 24,16 12,23' fill='white'/></svg>" />
+  <meta name="description" content="Interactive YouTube TV product prototype exploring Live Pulse discovery, Spoiler Shield, 90s AI Catch-Up Reels, Smart Library with AI Auto-Chapters, Creator Audio Sync, and Second-Screen Mobile Companion." />
+  <style>
+    :root {
+      --bg: #0b0c0f;
+      --surface: #14161b;
+      --surface-2: #1c1f26;
+      --border: #282c36;
+      --fg: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #ffffff;
+      --primary-fg: #0f0f0f;
+      --yt-red: #ff0033;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --sky: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: inherit; color: inherit; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+    .header { padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark { width: 36px; height: 36px; border-radius: 8px; background: var(--yt-red); color: #fff; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn { padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 150ms, border-color 150ms, background 150ms; }
+    .btn:hover { border-color: #4b5563; }
+    .btn-white { background: #fff; color: #0f0f0f; border-color: #fff; font-weight: 600; }
+    .btn-red { background: var(--yt-red); color: #fff; border-color: var(--yt-red); font-weight: 600; }
+    .btn-amber { background: var(--amber); color: #0f0f0f; border-color: var(--amber); font-weight: 700; }
+
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+    .dot-live { width: 7px; height: 7px; background: var(--yt-red); animation: pulse 1.8s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .step-nav { padding: 6px; display: flex; align-items: center; gap: 6px; overflow-x: auto; }
+    .step-btn { flex-shrink: 0; padding: 8px 12px; border-radius: 8px; border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: background 150ms, color 150ms; }
+    .step-btn:hover { color: var(--fg); background: var(--surface-2); }
+    .step-btn.active { background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+    .step-num { width: 20px; height: 20px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--fg); border: 1px solid var(--border); }
+    .step-btn.active .step-num { background: rgba(0,0,0,0.14); color: #0f0f0f; border-color: transparent; }
+    .nav-tip { margin-left: auto; padding-right: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    kbd { padding: 2px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 11px; }
+
+    .callout { padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+    .callout-badge { padding: 4px 10px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-weight: 500; white-space: nowrap; }
+
+    .stage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+    .stage.full { grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: 1080px) {
+      .stage { grid-template-columns: minmax(0, 1fr); }
+      .nav-tip { display: none; }
+    }
+
+    /* TV Canvas */
+    .tv-canvas { background: #0f0f0f; color: #f1f1f1; border-radius: 16px; border: 1px solid #2b2b2b; box-shadow: 0 22px 52px rgba(0,0,0,0.45); overflow: hidden; }
+    .tv-topbar { padding: 13px 20px; background: #121212; border-bottom: 1px solid #242424; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .tv-tabs { display: flex; align-items: center; gap: 6px; }
+    .tv-tab { padding: 5px 12px; border-radius: 999px; border: none; background: transparent; color: #b5b5b5; font-size: 12px; font-weight: 500; cursor: pointer; }
+    .tv-tab:hover { color: #fff; background: #222; }
+    .tv-tab.active { background: #fff; color: #0f0f0f; font-weight: 600; }
+    .tv-body { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .tv-toast { margin: 12px 20px 0; padding: 9px 14px; border-radius: 8px; background: #242424; border: 1px solid #444; font-size: 12px; color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .tv-card { background: #1a1a1a; border: 1px solid #2b2b2b; border-radius: 12px; padding: 15px; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; transition: transform 150ms, border-color 150ms, background 150ms; }
+    .tv-card:hover, .tv-card.focused { background: #232323; border-color: #f1f1f1; transform: translateY(-2px); }
+
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .pill-dvr { background: #052e22; color: #6ee7b7; border: 1px solid #065f46; }
+    .pill-vod { background: #3b2204; color: #fcd34d; border: 1px solid #92400e; }
+    .pill-sync { background: #1c1c1c; color: #34d399; border: 1px solid #333; border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+
+    /* Broadcast stage */
+    .player-stage { border-radius: 12px; overflow: hidden; border: 1px solid #2b2b2b; background: radial-gradient(circle at 50% 42%, #1e293b 0%, #0d1117 72%, #07090d 100%); padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 350px; }
+    .hud-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .scorebug { padding: 6px 12px; border-radius: 8px; background: rgba(0,0,0,0.82); border: 1px solid #374151; font-family: ui-monospace, monospace; font-size: 12px; color: #fff; }
+    .creator-pill { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 9px; background: rgba(0,0,0,0.82); border: 1px solid #374151; font-size: 12px; }
+    .eq { display: flex; align-items: flex-end; gap: 2px; height: 15px; }
+    .eq span { width: 3px; background: #10b981; border-radius: 2px; animation: eq 0.9s ease-in-out infinite alternate; }
+    .eq span:nth-child(2) { animation-delay: 0.2s; }
+    .eq span:nth-child(3) { animation-delay: 0.45s; }
+    .eq span:nth-child(4) { animation-delay: 0.15s; }
+    @keyframes eq { 0% { height: 4px; } 100% { height: 14px; } }
+
+    .scrubber-box { background: rgba(0,0,0,0.78); border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .seg-btn { text-align: left; padding: 7px 8px; border-radius: 7px; border: 1px solid #333; background: #141414; cursor: pointer; transition: border-color 150ms; }
+    .seg-btn:hover { border-color: #666; }
+    .seg-btn.active-amber { border-color: #f59e0b; background: #222; }
+    .seg-btn.active-red { border-color: #ff0033; background: #222; }
+
+    .sub-panel { background: #181818; border: 1px solid #2b2b2b; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .timeline-bar { display: flex; height: 16px; border-radius: 6px; overflow: hidden; gap: 2px; background: #111; padding: 2px; }
+    .timeline-seg { border: none; height: 100%; border-radius: 3px; cursor: pointer; transition: transform 150ms, opacity 150ms; }
+    .timeline-seg:hover { transform: scaleY(1.2); opacity: 1 !important; }
+
+    /* Phone Companion */
+    .phone { background: #121212; color: #f1f1f1; border-radius: 26px; border: 2px solid #2e2e2e; box-shadow: 0 16px 38px rgba(0,0,0,0.4); overflow: hidden; }
+    .phone-bar { padding: 11px 16px; background: #0c0c0c; border-bottom: 1px solid #242424; display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+    .phone-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 12px; }
+    .phone-box { padding: 11px; border-radius: 12px; background: #1a1a1a; border: 1px solid #2a2a2a; display: flex; flex-direction: column; gap: 7px; }
+    .phone-opt { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #303030; background: #141414; color: #e5e7eb; font-size: 12px; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .phone-opt:hover { border-color: #6b7280; }
+    .phone-opt.active { background: #262626; border-color: #ffffff; color: #fff; font-weight: 600; }
+    .phone-opt.voted { background: #052e22; border-color: #10b981; color: #fff; font-weight: 600; }
+
+    /* Benchmark table */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+
+    /* Modal */
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.78); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: #181818; border: 1px solid #3a3a3a; border-radius: 16px; max-width: 430px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 14px; color: #fff; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">TV</div>
+        <div>
+          <h1>YouTube TV — Active Live TV Prototype</h1>
+          <p>Benchmark-backed interactive concept across 10-foot Living Room, AI Catch-Up, Smart DVR Library &amp; Synced Mobile Companion</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-toggle-companion" type="button" class="btn">Mobile Companion: <strong id="companion-state-label">Visible</strong></button>
+        <button id="btn-global-spoiler" type="button" class="btn">
+          <span id="spoiler-dot" class="dot" style="background:#f59e0b;"></span>
+          Spoiler Shield: <strong id="header-spoiler-label">OFF</strong>
+        </button>
+      </div>
+    </header>
+
+    <nav class="card step-nav" aria-label="Prototype walkthrough">
+      <button id="step-home" data-view="home" type="button" class="step-btn active"><span class="step-num">1</span>Live Pulse Home</button>
+      <button id="step-player" data-view="player" type="button" class="step-btn"><span class="step-num">2</span>AI Catch-Up &amp; Creator Sync</button>
+      <button id="step-library" data-view="library" type="button" class="step-btn"><span class="step-num">3</span>Smart Library &amp; AI Chapters</button>
+      <button id="step-strategy" data-view="strategy" type="button" class="step-btn"><span class="step-num">4</span>Benchmarks &amp; PM Specs</button>
+      <div class="nav-tip">Keys <kbd>1</kbd>–<kbd>4</kbd> or control TV directly from the Phone Companion</div>
+    </nav>
+
+    <section class="card callout">
+      <div>
+        <strong id="callout-title">Step 1 · Live Pulse Home &amp; Spoiler Shield</strong>
+        <span id="callout-desc" class="muted" style="margin-left:6px;">Replaces static shelves with momentum-ranked live cards. Toggle Spoiler Shield on TV or Phone to mask live scores across every surface.</span>
+      </div>
+      <span id="callout-benchmark" class="callout-badge">Benchmark: Fubo · Apple Sports</span>
+    </section>
+
+    <main id="main-stage" class="stage">
+      <!-- Primary TV / Benchmarks Pane -->
+      <div>
+        <div id="tv-shell" class="tv-canvas">
+          <div class="tv-topbar">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:20px;border-radius:5px;background:#ff0033;color:#fff;font-size:11px;font-weight:700;">▶</span>
+                <span style="font-weight:600;font-size:14px;">YouTube<span style="font-weight:400;color:#ccc;">TV</span></span>
+              </div>
+              <div class="tv-tabs">
+                <button type="button" data-tv-tab="home" class="tv-tab active">Home</button>
+                <button type="button" data-tv-tab="player" class="tv-tab">Watch Live</button>
+                <button type="button" data-tv-tab="library" class="tv-tab">Library</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
+              <span class="pill-sync">● Phone Synced</span>
+              <span class="mono muted">8:42 PM</span>
+            </div>
+          </div>
+
+          <div id="tv-toast" class="tv-toast hidden">
+            <span id="tv-toast-msg">Synced with phone</span>
+            <button id="tv-toast-undo" type="button" class="btn hidden" style="padding:3px 8px;color:#f59e0b;border-color:#555;">Undo</button>
+          </div>
+
+          <!-- VIEW 1: HOME -->
+          <div id="tv-view-home" class="tv-body">
+            <div class="hud-row">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="dot dot-live"></span>
+                  <strong style="font-size:15px;">Live Pulse — High-Momentum Right Now</strong>
+                </div>
+                <div class="muted" style="font-size:12px;margin-top:2px;">Ranked by live game state, audience spikes &amp; your Library teams. Click any card to Catch Up or Join Live.</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-pulse-filter="all" class="btn btn-white pulse-filter-btn" style="border-radius:999px;padding:5px 11px;">All</button>
+                <button type="button" data-pulse-filter="sports" class="btn pulse-filter-btn" style="border-radius:999px;padding:5px 11px;">Sports</button>
+                <button type="button" data-pulse-filter="news" class="btn pulse-filter-btn" style="border-radius:999px;padding:5px 11px;">News &amp; Events</button>
+              </div>
+            </div>
+
+            <div id="live-pulse-grid" class="grid-2"></div>
+
+            <div style="border-top:1px solid #242424;padding-top:14px;display:flex;flex-direction:column;gap:10px;">
+              <div class="hud-row">
+                <strong style="font-size:13px;">Up Next from Your Smart Library</strong>
+                <button type="button" id="btn-home-goto-library" style="background:none;border:none;color:#d1d5db;font-size:12px;text-decoration:underline;cursor:pointer;">Open Smart Library →</button>
+              </div>
+              <div id="home-upnext-strip" class="grid-3"></div>
+            </div>
+          </div>
+
+          <!-- VIEW 2: PLAYER -->
+          <div id="tv-view-player" class="tv-body hidden">
+            <div class="player-stage">
+              <div class="hud-row">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span id="player-mode-badge" class="pill" style="background:#f59e0b;color:#0f0f0f;">AI CATCH-UP REEL · CLIP 1/3</span>
+                  <span id="player-channel-pill" class="pill" style="background:rgba(0,0,0,0.75);border:1px solid #374151;color:#e5e7eb;">ESPN · 4K HDR</span>
+                </div>
+                <div id="player-scorebug" class="scorebug">GSW 108 – LAL 110 · Q4 2:14</div>
+              </div>
+
+              <div style="text-align:center;margin:auto 0;padding:8px 0;">
+                <svg viewBox="0 0 520 155" style="width:100%;max-width:490px;height:auto;" role="img" aria-label="Live game play diagram">
+                  <rect x="20" y="14" width="480" height="126" rx="8" fill="#121a24" stroke="#2d3b4e" stroke-width="2" />
+                  <line x1="260" y1="14" x2="260" y2="140" stroke="#2d3b4e" stroke-width="1.5" />
+                  <circle cx="260" cy="77" r="24" fill="none" stroke="#2d3b4e" stroke-width="1.5" />
+                  <path d="M 20 38 A 56 56 0 0 1 20 116" fill="none" stroke="#36485f" stroke-width="1.5" />
+                  <path d="M 500 38 A 56 56 0 0 0 500 116" fill="none" stroke="#36485f" stroke-width="1.5" />
+                  <path id="play-arc" d="M 150 96 Q 285 26 445 64" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6 5" />
+                  <circle id="ball-marker" cx="445" cy="64" r="6" fill="#ff0033" stroke="#ffffff" stroke-width="2" />
+                  <circle cx="150" cy="96" r="5" fill="#38bdf8" />
+                  <circle cx="375" cy="48" r="5" fill="#38bdf8" />
+                  <circle cx="412" cy="96" r="5" fill="#fbbf24" />
+                </svg>
+                <div id="player-moment-headline" style="font-size:15px;font-weight:600;margin-top:6px;">Q1 (4:12): Warriors open with a 14–4 transition run</div>
+                <div id="player-moment-sub" class="muted" style="font-size:12px;margin-top:3px;">Multimodal AI auto-detected momentum swing from broadcast feed.</div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div id="creator-overlay-pill" class="creator-pill hidden">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div id="creator-avatar" style="width:28px;height:28px;border-radius:999px;background:#059669;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">TB</div>
+                    <div style="min-width:0;">
+                      <div><strong id="creator-name">Thinking Basketball</strong> <span style="color:#34d399;">· Audio Synced (0.0s drift)</span></div>
+                      <div id="creator-quote" class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">"Watch how they blitz the top screen here."</div>
+                    </div>
+                  </div>
+                  <div class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                </div>
+
+                <div class="scrubber-box">
+                  <div class="hud-row" style="font-size:12px;">
+                    <span id="scrubber-label">Catch-Up Progress · Auto-hands off to Live in <strong id="handoff-countdown" style="color:#f59e0b;" class="mono">4s</strong></span>
+                    <div style="display:flex;gap:6px;">
+                      <button id="btn-play-pause" type="button" class="btn" style="padding:4px 10px;">Pause</button>
+                      <button id="btn-jump-live" type="button" class="btn btn-red" style="padding:4px 10px;">Skip to Live ●</button>
+                    </div>
+                  </div>
+                  <div id="catchup-segments" class="grid-4"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="sub-panel">
+                <div class="hud-row">
+                  <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;">Audio &amp; YouTube Creator Sync</strong>
+                  <span style="font-size:12px;color:#34d399;">YouTube Moat</span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  <button type="button" data-audio="broadcast" class="btn btn-white audio-btn">ESPN Broadcast</button>
+                  <button type="button" data-audio="tactical" class="btn audio-btn">Thinking Basketball (14.2K)</button>
+                  <button type="button" data-audio="homer" class="btn audio-btn">Bay Area Hoops Live (8.9K)</button>
+                </div>
+                <div class="muted" style="font-size:12px;">Server-side timestamp lock keeps creator commentary synced to your exact broadcast buffer—even after Catch-Up.</div>
+              </div>
+
+              <div class="sub-panel">
+                <div class="hud-row">
+                  <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;">Multiview + Catch-Up Bridge</strong>
+                  <button id="btn-multiview-toggle" type="button" class="btn" style="padding:4px 10px;">Preview 2-Up Split</button>
+                </div>
+                <div id="multiview-preview" class="grid-2 hidden" style="gap:8px;">
+                  <div style="padding:9px;border-radius:8px;background:#111;border:1px solid #fff;font-size:12px;">
+                    <strong>GSW @ LAL (Audio)</strong>
+                    <div style="color:#f59e0b;margin-top:2px;">Catch-Up Mode · 1x</div>
+                  </div>
+                  <div style="padding:9px;border-radius:8px;background:#111;border:1px solid #333;font-size:12px;">
+                    <strong>SF @ SEA (NFL)</strong>
+                    <div style="color:#ff4e45;margin-top:2px;">● Live · Muted</div>
+                  </div>
+                </div>
+                <div class="muted" style="font-size:12px;">Extends Apr 2026 Custom Multiview so one pane can run AI Catch-Up or DVR rewind while the other stays Live.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW 3: LIBRARY -->
+          <div id="tv-view-library" class="tv-body hidden">
+            <div class="hud-row">
+              <div>
+                <strong style="font-size:15px;">Smart Library — Clean "Up Next" &amp; AI Auto-Chapters</strong>
+                <div class="muted" style="font-size:12px;margin-top:2px;">Inspired by Channels DVR: separates unwatched DVR from VOD/reruns, adds 1-click Dismiss, and auto-chapters every recording.</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-lib-tab="upnext" class="btn btn-white lib-tab-btn" style="border-radius:999px;">Up Next (<span id="upnext-count">4</span>)</button>
+                <button type="button" data-lib-tab="rules" class="btn lib-tab-btn" style="border-radius:999px;">Smart Rules</button>
+              </div>
+            </div>
+
+            <div id="lib-pane-upnext" class="grid-2">
+              <div id="smart-library-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+              <div id="chapter-inspector" class="sub-panel">
+                <div class="hud-row" style="align-items:flex-start;">
+                  <div>
+                    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#34d399;">AI Auto-Chapters · Multimodal</div>
+                    <strong id="insp-title" style="font-size:14px;display:block;margin-top:2px;">Warriors @ Lakers (Full DVR)</strong>
+                    <div id="insp-meta" class="muted" style="font-size:12px;">ESPN · Recorded 3h ago</div>
+                  </div>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                    <input id="toggle-auto-skip" type="checkbox" checked /> Skip Ads
+                  </label>
+                </div>
+                <div>
+                  <div class="hud-row" style="font-size:12px;margin-bottom:6px;">
+                    <span class="muted">Click any AI chapter to jump</span>
+                    <span id="insp-saved-time" style="color:#34d399;font-weight:600;">Saves 42 min of ads</span>
+                  </div>
+                  <div id="insp-timeline" class="timeline-bar"></div>
+                </div>
+                <div id="insp-chapters" style="display:flex;flex-direction:column;gap:6px;"></div>
+              </div>
+            </div>
+
+            <div id="lib-pane-rules" class="sub-panel hidden">
+              <div style="font-size:12px;color:#d1d5db;">Keep unlimited 9-month cloud DVR under the hood while giving subscribers clean, predictable hygiene controls:</div>
+              <div id="smart-rules-list" class="grid-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 4: STRATEGY & BENCHMARKS -->
+        <div id="strategy-shell" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card" style="padding:18px;">
+            <strong style="font-size:16px;">Niche Live-Streaming Benchmark Matrix (2026)</strong>
+            <p class="muted" style="font-size:12px;margin:4px 0 14px;">YouTube TV shipped 12 genre plans, Custom 4-Screen Multiview (Apr 2026), and ABC News metadata chapters. The sharpest viewer wins live on smaller specialized platforms:</p>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr><th>Platform</th><th>Unique Viewer Superpower</th><th>YouTube TV 2026 Gap</th><th>Prototyped Solution</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Channels DVR</strong></td>
+                    <td class="muted">Clean "Up Next" queue, Smart Rules, auto commercial chapters &amp; Virtual Channels.</td>
+                    <td class="muted">Unlimited DVR feels cluttered; no episode dismiss; chapters depend on partner metadata.</td>
+                    <td><strong>Smart Library + Multimodal AI Chapters</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Prime Video Sports</strong></td>
+                    <td class="muted">AI Rapid Recap (&lt;2 min auto-reel) with seamless drop into the live ad-supported feed.</td>
+                    <td class="muted">Key Plays is manual click-by-click in a side drawer and limited to select sports.</td>
+                    <td><strong>90s AI Catch-Up Reel → Live Handoff</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Fubo &amp; Peacock</strong></td>
+                    <td class="muted">FanView live game-state jump-in, Catch Up With Key Plays, interactive Live Actions.</td>
+                    <td class="muted">Static Home shelves don't rank by live excitement or protect late viewers from spoilers.</td>
+                    <td><strong>Live Pulse Home + Global Spoiler Shield</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>F1 TV Premium</strong></td>
+                    <td class="muted">Synced alternate perspectives, driver radio &amp; companion telemetry locked to broadcast clock.</td>
+                    <td class="muted">Apr 2026 Custom Multiview is live-only (no DVR/rewind) with no alternate companion feeds.</td>
+                    <td><strong>Multiview Catch-Up Bridge + Phone Sync</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Playback.tv (Lesson)</strong></td>
+                    <td class="muted">Creator-hosted live sports watch parties with zero-drift commentary &amp; community chat.</td>
+                    <td class="muted">Original Playback shut down Dec 2025 on rights economics—only YouTube owns BOTH rights + creators.</td>
+                    <td><strong>Native YouTube Creator Audio Sync</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card" style="padding:16px;font-size:12px;">
+              <strong style="font-size:14px;">North Star &amp; Success Metrics</strong>
+              <ul class="muted" style="padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:6px;">
+                <li><strong style="color:var(--fg);">Time-to-First-Play (Home):</strong> −20% median browse time via Live Pulse momentum ranking.</li>
+                <li><strong style="color:var(--fg);">Late-Joiner Live Conversion:</strong> % joining &gt;20m late who stay ≥15m live after AI Catch-Up.</li>
+                <li><strong style="color:var(--fg);">Library Completion Rate:</strong> +15% DVR completion via Clean Up Next + AI Auto-Chapters.</li>
+                <li><strong style="color:var(--fg);">90-Day Retention (Genre Plans):</strong> Multi-surface weekly habit (TV + Mobile Companion).</li>
+              </ul>
+            </div>
+            <div class="card" style="padding:16px;font-size:12px;">
+              <strong style="font-size:14px;">Key Trade-Offs &amp; Guardrails</strong>
+              <ul class="muted" style="padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:6px;">
+                <li><strong style="color:var(--fg);">Ad Monetization Safety:</strong> Catch-Up drops users <em>into</em> live ad-supported feeds faster; DVR ad-skip respects VOD lockouts.</li>
+                <li><strong style="color:var(--fg);">10-Foot Simplicity:</strong> Zero chat boxes on TV glass—polls &amp; rules stay on Mobile Companion.</li>
+                <li><strong style="color:var(--fg);">Partner Rights:</strong> Creator Audio Sync adds opt-in audio without altering licensed video feeds.</li>
+                <li><strong style="color:var(--fg);">AI Evals Gate:</strong> ≥97% precision on chapter boundaries &amp; spoiler redaction pre-rollout.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Second-Screen Companion -->
+      <aside id="companion-pane">
+        <div class="phone">
+          <div class="phone-bar">
+            <strong>YouTube TV · Companion</strong>
+            <span style="color:#34d399;">● Living Room TV</span>
+          </div>
+          <div class="phone-body">
+            <div class="phone-box">
+              <div class="hud-row">
+                <span class="muted" style="text-transform:uppercase;font-size:10px;font-weight:700;letter-spacing:0.05em;">Now on Living Room TV</span>
+                <span id="phone-tv-status" style="color:#f59e0b;font-weight:600;">Live Pulse Home</span>
+              </div>
+              <strong id="phone-now-title" style="font-size:14px;">Warriors @ Lakers</strong>
+              <div id="phone-now-meta" class="muted">ESPN · Tap actions below to control TV live</div>
+            </div>
+
+            <div class="grid-2" style="gap:8px;">
+              <button id="phone-btn-spoiler" type="button" class="phone-opt" style="flex-direction:column;align-items:flex-start;">
+                <strong>Spoiler Shield</strong>
+                <span id="phone-spoiler-val" class="muted">OFF · Scores shown</span>
+              </button>
+              <button id="phone-btn-catchup" type="button" class="phone-opt" style="flex-direction:column;align-items:flex-start;">
+                <strong>90s AI Catch-Up</strong>
+                <span style="color:#f59e0b;">Send to TV ▶</span>
+              </button>
+            </div>
+
+            <div class="phone-box">
+              <div class="hud-row">
+                <strong>Creator Audio Sync</strong>
+                <span id="phone-audio-badge" style="color:#34d399;">ESPN</span>
+              </div>
+              <button type="button" data-phone-audio="broadcast" class="phone-opt active phone-audio-opt"><span>ESPN Main Broadcast</span><span class="muted">Default</span></button>
+              <button type="button" data-phone-audio="tactical" class="phone-opt phone-audio-opt"><span>Thinking Basketball</span><span style="color:#34d399;">14.2K live</span></button>
+              <button type="button" data-phone-audio="homer" class="phone-opt phone-audio-opt"><span>Bay Area Hoops Live</span><span style="color:#34d399;">8.9K live</span></button>
+            </div>
+
+            <div class="phone-box">
+              <div class="hud-row">
+                <strong>Live Companion Pulse</strong>
+                <span class="muted">Phone-only</span>
+              </div>
+              <div style="color:#d1d5db;">Who hits the dagger in the final 2 minutes?</div>
+              <div id="poll-options" style="display:flex;flex-direction:column;gap:6px;">
+                <button type="button" data-poll="0" class="phone-opt poll-btn"><span>Curry step-back 3</span><span class="mono muted poll-pct">54%</span></button>
+                <button type="button" data-poll="1" class="phone-opt poll-btn"><span>LeBron drive &amp; kick</span><span class="mono muted poll-pct">33%</span></button>
+                <button type="button" data-poll="2" class="phone-opt poll-btn"><span>Overtime thriller</span><span class="mono muted poll-pct">13%</span></button>
+              </div>
+              <div id="poll-status" class="muted">18,420 live votes · tap to vote</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <button id="phone-jump-nfl" type="button" class="phone-opt">
+                <div><strong>49ers @ Seahawks · Red Zone</strong><div style="color:#f59e0b;">4th &amp; 2 at the 9-yd line</div></div>
+                <span class="pill" style="background:#272727;">Tune TV</span>
+              </button>
+              <button id="phone-jump-lib" type="button" class="phone-opt">
+                <div><strong>Clean Smart Library</strong><div class="muted">AI Chapters ready on all DVR</div></div>
+                <span class="pill" style="background:#272727;">Open</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Join Modal -->
+  <div id="join-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="hud-row" style="align-items:flex-start;">
+        <div>
+          <div id="modal-tag" style="font-size:11px;font-weight:700;color:#f59e0b;text-transform:uppercase;">In Progress</div>
+          <strong id="modal-title" style="font-size:16px;display:block;margin-top:2px;">Warriors @ Lakers</strong>
+          <div id="modal-sub" class="muted" style="font-size:12px;margin-top:2px;">Choose how to join:</div>
+        </div>
+        <button id="btn-close-modal" type="button" class="btn" style="padding:4px 8px;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="modal-opt-catchup" type="button" class="btn btn-amber" style="flex-direction:column;align-items:flex-start;padding:11px 13px;">
+          <span>▶ Catch Up in 90s → Live (Recommended)</span>
+          <span style="font-weight:400;opacity:0.9;">Auto-plays 3 AI-curated key moments, then drops you straight into Live.</span>
+        </button>
+        <button id="modal-opt-live" type="button" class="btn" style="flex-direction:column;align-items:flex-start;padding:11px 13px;">
+          <strong>● Join Live Immediately</strong>
+          <span class="muted">Jump straight to the current broadcast edge.</span>
+        </button>
+        <button id="modal-opt-start" type="button" class="btn" style="flex-direction:column;align-items:flex-start;padding:11px 13px;">
+          <strong>↺ Start from Beginning (DVR)</strong>
+          <span class="muted">Watch from 0:00 with AI Auto-Chapters enabled.</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      view: 'home', companionVisible: true, spoilerShield: false, pulseFilter: 'all',
+      selectedEventId: 'nba-gsw-lal', playerMode: 'catchup', activeClip: 0, isPlaying: true, countdown: 4,
+      audioTrack: 'broadcast', multiviewOpen: false, libTab: 'upnext', selectedDvrId: 'dvr-nba', autoSkipAds: true,
+      pollVoted: null, pollCounts: [9947, 6079, 2394], dismissedIds: [], lastDismissed: null,
+      rules: [
+        { id: 'r1', title: 'Always prefer DVR over VOD', desc: 'Pick ad-skippable recordings when both DVR and network VOD exist.', enabled: true },
+        { id: 'r2', title: 'Hide reruns from Up Next', desc: 'Keep older syndicated airings in All Episodes instead of New in Library.', enabled: true },
+        { id: 'r3', title: 'Auto-archive watched sports (48h)', desc: 'Clear finished games out of Up Next while keeping 9-month cloud archive.', enabled: true },
+        { id: 'r4', title: 'Auto-enable Spoiler Shield for Library teams', desc: 'Mask scores and live thumbnails for saved teams until opened.', enabled: false }
+      ]
+    };
+
+    const liveEvents = [
+      {
+        id: 'nba-gsw-lal', category: 'sports', channel: 'ESPN · 4K HDR', title: 'Warriors @ Lakers',
+        pulseScore: 96, pulseTag: 'CLOSE FINISH', liveDetail: 'GSW 108 – LAL 110 · Q4 2:14',
+        safeDetail: 'Close Game · Late Q4 (Score Hidden)', elapsed: '1h 42m in', catchupSummary: '3 AI key moments (80s) → Live', accent: '#f59e0b',
+        clips: [
+          { label: '1. Early Run', time: '0:25 · Q1', headline: 'Q1 (4:12): Warriors open with a 14–4 transition run', sub: 'Multimodal AI detected tempo surge & crowd spike directly from broadcast feed.', arc: 'M 80 112 Q 210 34 395 56', bx: 395, by: 56 },
+          { label: '2. 3rd Qtr Swing', time: '0:30 · Q3', headline: 'Q3 (1:48): Lakers erase an 11-point deficit with back-to-back stops', sub: 'Event classifier stitched steal + fast-break dunk without manual curation.', arc: 'M 435 102 Q 275 24 112 76', bx: 112, by: 76 },
+          { label: '3. Clutch 3PT', time: '0:25 · Q4', headline: 'Q4 (2:45): Step-back three pulls it within one possession', sub: 'Final catch-up clip — handing off seamlessly to live broadcast next.', arc: 'M 150 96 Q 285 26 445 64', bx: 445, by: 64 },
+          { label: '● LIVE NOW', time: 'Q4 · 2:14', headline: 'LIVE: Timeout ending — inbound play at half court', sub: 'Synced to the live ad-supported broadcast with zero missed context.', arc: 'M 260 77 Q 355 42 448 77', bx: 448, by: 77 }
+        ]
+      },
+      {
+        id: 'nfl-sf-sea', category: 'sports', channel: 'FOX · NFL Sunday Ticket', title: '49ers @ Seahawks',
+        pulseScore: 91, pulseTag: 'RED ZONE', liveDetail: 'SF 21 – SEA 20 · Q3 4:10 (4th & 2)',
+        safeDetail: 'High-Leverage Drive · Q3 (Score Hidden)', elapsed: '1h 55m in', catchupSummary: '3 AI key drives (90s) → Live', accent: '#ef4444',
+        clips: [
+          { label: '1. Opening TD', time: '0:28 · Q1', headline: 'Q1 (8:22): 49ers march 75 yards on play-action opening drive', sub: 'AI drive summarization skips huddles and replays automatically.', arc: 'M 75 78 Q 250 28 455 78', bx: 455, by: 78 },
+          { label: '2. Pick-Six Swing', time: '0:32 · Q2', headline: 'Q2 (0:44): Seahawks jump the flat route before halftime', sub: 'Win-probability swing (+28%) flagged automatically by Live Pulse.', arc: 'M 420 55 Q 250 120 90 66', bx: 90, by: 66 },
+          { label: '3. 4th-Down Setup', time: '0:30 · Q3', headline: 'Q3 (4:35): 34-yard seam pass puts SF inside the 10-yard line', sub: 'Handing off live right before the 4th & 2 snap.', arc: 'M 140 85 Q 310 22 440 72', bx: 440, by: 72 },
+          { label: '● LIVE NOW', time: 'Q3 · 4:10', headline: 'LIVE: 49ers offense breaks the huddle for 4th & 2', sub: 'Synced live on FOX with optional YouTube creator commentary.', arc: 'M 370 77 Q 415 55 462 77', bx: 462, by: 77 }
+        ]
+      },
+      {
+        id: 'news-fed', category: 'news', channel: 'CNBC · Live Special', title: 'Fed Rate Decision & Q&A',
+        pulseScore: 84, pulseTag: 'BREAKING SPIKE', liveDetail: 'Live Q&A · Markets moving (+1.1% S&P)',
+        safeDetail: 'Live Press Conference Q&A in progress', elapsed: '38m in', catchupSummary: '3 key statements (60s) → Live', accent: '#38bdf8',
+        clips: [
+          { label: '1. Rate Verdict', time: '0:20 · Opening', headline: 'Opening Statement: Policy rate held steady, 2 cuts signaled', sub: 'Extends Rapid Recap beyond sports into live news and major events.', arc: 'M 90 105 Q 240 60 410 46', bx: 410, by: 46 },
+          { label: '2. Inflation Outlook', time: '0:20 · 14m', headline: 'Chair highlights cooling shelter inflation trend', sub: 'Auto-chaptered directly from live speech transcript & lower-third OCR.', arc: 'M 110 80 Q 260 40 430 65', bx: 430, by: 65 },
+          { label: '3. Market Reaction', time: '0:20 · 28m', headline: 'Bond yields drop as reporter asks about Q2 timeline', sub: 'Dropping you live into the current press question.', arc: 'M 130 92 Q 290 36 445 52', bx: 445, by: 52 },
+          { label: '● LIVE NOW', time: 'LIVE Q&A', headline: 'LIVE: CNBC anchors react as press Q&A continues', sub: 'Full context in 60 seconds without scrubbing a 40-minute live buffer.', arc: 'M 180 77 Q 310 52 440 77', bx: 440, by: 77 }
+        ]
+      },
+      {
+        id: 'ent-awards', category: 'news', channel: 'ABC · Live Event', title: 'Live Film Awards Telecast',
+        pulseScore: 79, pulseTag: 'TRENDING LIVE', liveDetail: 'Best Director up next · 3 major upsets so far',
+        safeDetail: 'Live Telecast · Winners Masked (Spoiler-Free)', elapsed: '1h 12m in', catchupSummary: 'Top speeches & moments (75s) → Live', accent: '#10b981',
+        clips: [
+          { label: '1. Opening Monologue', time: '0:25 · 0:08', headline: 'Host monologue peak joke — highest live laughter spike', sub: 'Audio + social velocity signals pick the standout live moments.', arc: 'M 95 95 Q 255 30 420 82', bx: 420, by: 82 },
+          { label: '2. Surprise Win', time: '0:25 · 0:41', headline: 'Supporting Actress acceptance speech highlight', sub: 'Tight 25-second cut skips walk-ups and commercial bumpers.', arc: 'M 120 75 Q 260 110 430 62', bx: 430, by: 62 },
+          { label: '3. Live Musical Set', time: '0:25 · 1:02', headline: 'Encore chorus from tonight’s standout musical performance', sub: 'Transitioning live right before Best Director.', arc: 'M 140 85 Q 290 25 442 74', bx: 442, by: 74 },
+          { label: '● LIVE NOW', time: 'LIVE · 1h 12m', headline: 'LIVE: Presenters walk onstage for Best Director', sub: 'Catch-up complete — right on time for the headline awards.', arc: 'M 200 77 Q 325 50 450 77', bx: 450, by: 77 }
+        ]
+      }
+    ];
+
+    const dvrLibrary = [
+      {
+        id: 'dvr-nba', title: 'Warriors @ Lakers (Full Replay)', network: 'ESPN', sourceType: 'DVR', badge: 'DVR · Ads Skippable',
+        meta: 'Recorded 3h ago · 2h 28m', savedTime: 'Saves 42 min of ads/dead air',
+        chapters: [
+          { name: 'Tip-off & Q1 Run', start: '0:04:10', pct: 18, type: 'content' },
+          { name: 'Commercial Break', start: '0:28:40', pct: 10, type: 'ad' },
+          { name: 'Halftime + Q3 Comeback', start: '1:02:15', pct: 26, type: 'content' },
+          { name: 'Commercial Break', start: '1:44:00', pct: 12, type: 'ad' },
+          { name: 'Q4 Crunch Time (Final 5m)', start: '2:06:30', pct: 34, type: 'highlight' }
+        ]
+      },
+      {
+        id: 'dvr-news', title: 'ABC World News Tonight', network: 'ABC', sourceType: 'DVR', badge: 'DVR · AI Chapters',
+        meta: 'Tonight 6:30 PM · 30m', savedTime: 'Saves 9 min of commercials',
+        chapters: [
+          { name: 'Top Story: Fed Policy & Rates', start: '0:00:45', pct: 24, type: 'highlight' },
+          { name: 'Commercial Break', start: '0:08:15', pct: 14, type: 'ad' },
+          { name: 'West Coast Storm Forecast', start: '0:12:30', pct: 22, type: 'content' },
+          { name: 'Commercial Break', start: '0:19:00', pct: 14, type: 'ad' },
+          { name: 'America Strong Closing Feature', start: '0:23:10', pct: 26, type: 'content' }
+        ]
+      },
+      {
+        id: 'dvr-drama', title: 'Severed Lines — S2 E7 (New)', network: 'FX · DVR', sourceType: 'DVR', badge: 'DVR Preferred over VOD',
+        meta: 'Recorded yesterday · 58m', savedTime: 'Saves 14 min vs forced-ad VOD',
+        chapters: [
+          { name: 'Previously On + Cold Open', start: '0:00:00', pct: 16, type: 'content' },
+          { name: 'Commercial Break 1', start: '0:09:30', pct: 12, type: 'ad' },
+          { name: 'Act II: The Boardroom Reveal', start: '0:14:10', pct: 30, type: 'highlight' },
+          { name: 'Commercial Break 2', start: '0:33:00', pct: 12, type: 'ad' },
+          { name: 'Act III & Finale Cliffhanger', start: '0:38:20', pct: 30, type: 'content' }
+        ]
+      },
+      {
+        id: 'dvr-late', title: 'Late Night Show — Guest Special', network: 'NBC', sourceType: 'VOD', badge: 'VOD · Network Ads',
+        meta: 'Aired 2d ago · 44m (DVR expired)', savedTime: 'Jump straight to monologue or interview',
+        chapters: [
+          { name: 'Opening Monologue', start: '0:00:30', pct: 25, type: 'highlight' },
+          { name: 'Network Ad Pod (Required)', start: '0:11:00', pct: 10, type: 'ad' },
+          { name: 'Lead Guest Interview', start: '0:15:20', pct: 38, type: 'content' },
+          { name: 'Musical Performance', start: '0:36:10', pct: 27, type: 'content' }
+        ]
+      }
+    ];
+
+    const audioProfiles = {
+      broadcast: { name: 'ESPN Main Broadcast', initials: 'TV', quote: '', badge: 'ESPN' },
+      tactical: { name: 'Thinking Basketball', initials: 'TB', quote: '"Watch how they blitz the top screen here—classic crunch-time counter."', badge: 'Thinking Bball' },
+      homer: { name: 'Bay Area Hoops Live', initials: 'BA', quote: '"Huge defensive rebound! If Curry gets daylight out of this timeout, game over."', badge: 'Bay Area Hoops' }
+    };
+
+    const stepMeta = {
+      home: { title: 'Step 1 · Live Pulse Home & Spoiler Shield', desc: 'Replaces static shelves with momentum-ranked live cards. Toggle Spoiler Shield on TV or Phone to mask live scores across every surface.', benchmark: 'Benchmark: Fubo · Apple Sports' },
+      player: { title: 'Step 2 · 90s AI Catch-Up Reel & YouTube Creator Audio Sync', desc: 'Late joiners auto-play 3 multimodal AI highlights and drop seamlessly into Live. Switch Audio to synced YouTube creators (zero drift).', benchmark: 'Benchmark: Prime Rapid Recap · F1 TV · Playback' },
+      library: { title: 'Step 3 · Smart Library ("Up Next", 1-Click Dismiss & AI Auto-Chapters)', desc: 'Fixes unlimited DVR chaos with clear DVR vs. VOD labels, instant Dismiss/Undo, Smart Hygiene Rules, and AI-segmented chapters on every show.', benchmark: 'Benchmark: Channels DVR · YTTV 2026 Chapters' },
+      strategy: { title: 'Step 4 · Competitive Benchmarks, Metrics & PM Trade-Offs', desc: 'Executive summary tailored for YouTube TV product leadership: why niche innovators expose the next S-curve after YouTube TV’s 2026 launches.', benchmark: 'Scope: Home · Detail · Library · CTV + Mobile' }
+    };
+
+    let timerHandle = null, modalEventId = null;
+
+    function showToast(msg, withUndo = false) {
+      const t = document.getElementById('tv-toast');
+      document.getElementById('tv-toast-msg').textContent = msg;
+      document.getElementById('tv-toast-undo').classList.toggle('hidden', !withUndo);
+      t.classList.remove('hidden');
+      clearTimeout(t._t);
+      t._t = setTimeout(() => t.classList.add('hidden'), 3600);
+    }
+
+    function getActiveEvent() { return liveEvents.find(e => e.id === state.selectedEventId) || liveEvents[0]; }
+
+    function renderAll() {
+      document.querySelectorAll('.step-btn').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
+      const m = stepMeta[state.view];
+      document.getElementById('callout-title').textContent = m.title;
+      document.getElementById('callout-desc').textContent = m.desc;
+      document.getElementById('callout-benchmark').textContent = m.benchmark;
+
+      const isStrategy = state.view === 'strategy';
+      document.getElementById('tv-shell').classList.toggle('hidden', isStrategy);
+      document.getElementById('strategy-shell').classList.toggle('hidden', !isStrategy);
+
+      const showComp = state.companionVisible && !isStrategy;
+      document.getElementById('companion-pane').classList.toggle('hidden', !showComp);
+      document.getElementById('main-stage').classList.toggle('full', !showComp);
+      document.getElementById('companion-state-label').textContent = state.companionVisible ? 'Visible' : 'Hidden';
+
+      document.querySelectorAll('.tv-tab').forEach(t => t.classList.toggle('active', t.dataset.tvTab === state.view));
+      document.getElementById('tv-view-home').classList.toggle('hidden', state.view !== 'home');
+      document.getElementById('tv-view-player').classList.toggle('hidden', state.view !== 'player');
+      document.getElementById('tv-view-library').classList.toggle('hidden', state.view !== 'library');
+
+      document.getElementById('header-spoiler-label').textContent = state.spoilerShield ? 'ON' : 'OFF';
+      document.getElementById('spoiler-dot').style.background = state.spoilerShield ? '#10b981' : '#f59e0b';
+      const psv = document.getElementById('phone-spoiler-val');
+      psv.textContent = state.spoilerShield ? 'ON · Scores masked' : 'OFF · Scores shown';
+      psv.style.color = state.spoilerShield ? '#34d399' : '#9ca3af';
+
+      renderHome(); renderPlayer(); renderLibrary(); renderCompanion();
+    }
+
+    function renderHome() {
+      const filtered = liveEvents.filter(e => state.pulseFilter === 'all' || e.category === state.pulseFilter);
+      document.getElementById('live-pulse-grid').innerHTML = filtered.map((ev, i) => `
+        <button type="button" data-open-event="${ev.id}" class="tv-card ${i === 0 ? 'focused' : ''}">
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div class="hud-row">
+              <span class="pill" style="background:${ev.accent};color:#0f0f0f;">${ev.pulseTag} · ${ev.pulseScore}</span>
+              <span class="muted" style="font-size:12px;">${ev.channel}</span>
+            </div>
+            <div>
+              <strong style="font-size:15px;display:block;">${ev.title}</strong>
+              <div class="mono" style="font-size:12px;margin-top:3px;color:${state.spoilerShield ? '#34d399' : '#d1d5db'};">${state.spoilerShield ? ev.safeDetail : ev.liveDetail}</div>
+            </div>
+          </div>
+          <div class="hud-row" style="border-top:1px solid #2a2a2a;padding-top:9px;font-size:12px;">
+            <span style="color:#f59e0b;font-weight:600;">▶ ${ev.catchupSummary}</span>
+            <span class="muted">${ev.elapsed}</span>
+          </div>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('.pulse-filter-btn').forEach(b => b.classList.toggle('btn-white', b.dataset.pulseFilter === state.pulseFilter));
+
+      const vis = dvrLibrary.filter(d => !state.dismissedIds.includes(d.id)).slice(0, 3);
+      document.getElementById('home-upnext-strip').innerHTML = vis.map(item => `
+        <button type="button" data-open-dvr="${item.id}" class="tv-card" style="padding:12px;gap:6px;">
+          <span class="pill ${item.sourceType === 'DVR' ? 'pill-dvr' : 'pill-vod'}" style="align-self:flex-start;">${item.badge}</span>
+          <strong style="font-size:12px;">${item.title}</strong>
+          <span class="muted" style="font-size:11px;">${item.savedTime}</span>
+        </button>
+      `).join('');
+    }
+
+    function renderPlayer() {
+      const ev = getActiveEvent();
+      const idx = state.playerMode === 'live' ? 3 : Math.min(state.activeClip, 3);
+      const clip = ev.clips[idx];
+      const isLive = idx === 3;
+
+      const mb = document.getElementById('player-mode-badge');
+      mb.style.background = isLive ? '#ff0033' : '#f59e0b';
+      mb.style.color = isLive ? '#fff' : '#0f0f0f';
+      mb.textContent = isLive ? '● LIVE BROADCAST' : `AI CATCH-UP REEL · CLIP ${idx + 1}/3`;
+      document.getElementById('player-channel-pill').textContent = ev.channel;
+
+      const sb = document.getElementById('player-scorebug');
+      sb.innerHTML = state.spoilerShield
+        ? `<span style="color:#34d399;font-family:inherit;">${isLive ? 'Spoiler Shield ON · Live score masked' : 'Spoiler Shield ON · Catching up cleanly'}</span>`
+        : ev.liveDetail;
+
+      document.getElementById('play-arc').setAttribute('d', clip.arc);
+      document.getElementById('ball-marker').setAttribute('cx', clip.bx);
+      document.getElementById('ball-marker').setAttribute('cy', clip.by);
+      document.getElementById('player-moment-headline').textContent = clip.headline;
+      document.getElementById('player-moment-sub').textContent = clip.sub;
+
+      document.getElementById('catchup-segments').innerHTML = ev.clips.map((c, i) => `
+        <button type="button" data-clip="${i}" class="seg-btn ${i === idx ? (i === 3 ? 'active-red' : 'active-amber') : ''}">
+          <div style="font-size:12px;font-weight:600;color:${i === 3 ? '#ff4e45' : '#fff'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.label}</div>
+          <div class="muted" style="font-size:11px;">${c.time}</div>
+        </button>
+      `).join('');
+
+      document.getElementById('scrubber-label').innerHTML = isLive
+        ? '<span style="color:#34d399;font-weight:600;">Caught up!</span> Watching Live broadcast · 0s behind live edge'
+        : `Catch-Up Progress · Auto-hands off to Live in <strong id="handoff-countdown" style="color:#f59e0b;" class="mono">${state.countdown}s</strong>`;
+      document.getElementById('btn-jump-live').classList.toggle('hidden', isLive);
+      document.getElementById('btn-play-pause').textContent = state.isPlaying ? 'Pause' : 'Play';
+
+      const prof = audioProfiles[state.audioTrack];
+      const ov = document.getElementById('creator-overlay-pill');
+      ov.classList.toggle('hidden', state.audioTrack === 'broadcast');
+      if (state.audioTrack !== 'broadcast') {
+        document.getElementById('creator-avatar').textContent = prof.initials;
+        document.getElementById('creator-name').textContent = prof.name;
+        document.getElementById('creator-quote').textContent = prof.quote;
+      }
+      document.querySelectorAll('.audio-btn').forEach(b => b.classList.toggle('btn-white', b.dataset.audio === state.audioTrack));
+      document.getElementById('multiview-preview').classList.toggle('hidden', !state.multiviewOpen);
+      document.getElementById('btn-multiview-toggle').textContent = state.multiviewOpen ? 'Close 2-Up Split' : 'Preview 2-Up Split';
+    }
+
+    function renderLibrary() {
+      const vis = dvrLibrary.filter(d => !state.dismissedIds.includes(d.id));
+      document.getElementById('upnext-count').textContent = vis.length;
+      document.querySelectorAll('.lib-tab-btn').forEach(b => b.classList.toggle('btn-white', b.dataset.libTab === state.libTab));
+      document.getElementById('lib-pane-upnext').classList.toggle('hidden', state.libTab !== 'upnext');
+      document.getElementById('lib-pane-rules').classList.toggle('hidden', state.libTab !== 'rules');
+
+      if (!vis.some(i => i.id === state.selectedDvrId) && vis.length) state.selectedDvrId = vis[0].id;
+      const listEl = document.getElementById('smart-library-list');
+      listEl.innerHTML = vis.length === 0
+        ? `<div class="sub-panel" style="text-align:center;padding:24px;"><strong>Up Next is completely clean!</strong><span class="muted" style="font-size:12px;">Recordings remain archived in your 9-month cloud library.</span><button id="btn-restore-lib" type="button" class="btn btn-white" style="align-self:center;">Restore Demo Queue</button></div>`
+        : vis.map(item => `
+            <div style="border-radius:12px;padding:12px;border:1px solid ${item.id === state.selectedDvrId ? '#fff' : '#2b2b2b'};background:${item.id === state.selectedDvrId ? '#232323' : '#1a1a1a'};display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+              <button type="button" data-select-dvr="${item.id}" style="background:none;border:none;text-align:left;cursor:pointer;flex:1;min-width:0;">
+                <span class="pill ${item.sourceType === 'DVR' ? 'pill-dvr' : 'pill-vod'}">${item.badge}</span>
+                <strong style="display:block;margin-top:5px;font-size:13px;">${item.title}</strong>
+                <span class="muted" style="font-size:12px;">${item.meta}</span>
+              </button>
+              <button type="button" data-dismiss-dvr="${item.id}" class="btn" style="padding:4px 9px;">Dismiss ✓</button>
+            </div>
+          `).join('');
+
+      const sel = vis.find(i => i.id === state.selectedDvrId) || dvrLibrary[0];
+      document.getElementById('insp-title').textContent = sel.title;
+      document.getElementById('insp-meta').textContent = `${sel.network} · ${sel.meta} · ${sel.badge}`;
+      document.getElementById('insp-saved-time').textContent = sel.savedTime;
+      document.getElementById('toggle-auto-skip').checked = state.autoSkipAds;
+
+      document.getElementById('insp-timeline').innerHTML = sel.chapters.map((ch, idx) => {
+        const bg = ch.type === 'ad' ? (state.autoSkipAds ? '#3f3f46' : '#d97706') : (ch.type === 'highlight' ? '#10b981' : '#38bdf8');
+        const op = (ch.type === 'ad' && state.autoSkipAds) ? '0.35' : '0.95';
+        return `<button type="button" data-jump-chapter="${idx}" class="timeline-seg" style="width:${ch.pct}%;background:${bg};opacity:${op};" title="${ch.name} (${ch.start})"></button>`;
+      }).join('');
+
+      document.getElementById('insp-chapters').innerHTML = sel.chapters.map((ch, idx) => {
+        const skipped = ch.type === 'ad' && state.autoSkipAds;
+        const dotColor = ch.type === 'ad' ? '#f59e0b' : (ch.type === 'highlight' ? '#34d399' : '#38bdf8');
+        return `<button type="button" data-jump-chapter="${idx}" class="phone-opt" style="opacity:${skipped ? 0.5 : 1};text-decoration:${skipped ? 'line-through' : 'none'};">
+          <span style="display:flex;align-items:center;gap:8px;"><span class="dot" style="background:${dotColor};"></span>${ch.name}</span>
+          <span class="mono muted">${skipped ? 'Auto-Skip' : ch.start}</span>
+        </button>`;
+      }).join('');
+
+      document.getElementById('smart-rules-list').innerHTML = state.rules.map(r => `
+        <label style="padding:12px;border-radius:10px;background:#141414;border:1px solid #2b2b2b;display:flex;justify-content:space-between;gap:10px;cursor:pointer;">
+          <div><strong style="font-size:12px;display:block;">${r.title}</strong><span class="muted" style="font-size:12px;">${r.desc}</span></div>
+          <input type="checkbox" data-rule-id="${r.id}" ${r.enabled ? 'checked' : ''} />
+        </label>
+      `).join('');
+    }
+
+    function renderCompanion() {
+      const ev = getActiveEvent();
+      const map = { home: 'Live Pulse Home', player: state.activeClip === 3 ? '● Live Broadcast' : `AI Catch-Up (${state.activeClip + 1}/3)`, library: 'Smart Library · DVR', strategy: 'PM Benchmarks' };
+      document.getElementById('phone-tv-status').textContent = map[state.view];
+      document.getElementById('phone-now-title').textContent = ev.title;
+      document.getElementById('phone-now-meta').textContent = `${ev.channel} · ${state.spoilerShield ? ev.safeDetail : ev.liveDetail}`;
+      document.getElementById('phone-audio-badge').textContent = audioProfiles[state.audioTrack].badge;
+      document.querySelectorAll('.phone-audio-opt').forEach(b => b.classList.toggle('active', b.dataset.phoneAudio === state.audioTrack));
+
+      const total = state.pollCounts.reduce((a, b) => a + b, 0);
+      document.querySelectorAll('.poll-btn').forEach((b, i) => {
+        b.querySelector('.poll-pct').textContent = `${Math.round((state.pollCounts[i] / total) * 100)}%`;
+        b.classList.toggle('voted', state.pollVoted === i);
+      });
+      document.getElementById('poll-status').textContent = state.pollVoted !== null
+        ? `${total.toLocaleString()} live votes · Recorded on phone only`
+        : `${total.toLocaleString()} live votes · tap to vote`;
+    }
+
+    function startTicker() {
+      clearInterval(timerHandle);
+      timerHandle = setInterval(() => {
+        if (state.view !== 'player' || !state.isPlaying || state.activeClip >= 3) return;
+        state.countdown -= 1;
+        if (state.countdown <= 0) {
+          state.activeClip += 1;
+          if (state.activeClip < 3) state.countdown = 4;
+          else { state.playerMode = 'live'; showToast('AI Catch-Up complete — seamlessly handed off to Live broadcast'); }
+          renderPlayer(); renderCompanion();
+        } else {
+          const el = document.getElementById('handoff-countdown');
+          if (el) el.textContent = `${state.countdown}s`;
+        }
+      }, 1000);
+    }
+
+    function launchEvent(id, mode) {
+      state.selectedEventId = id; state.view = 'player'; state.isPlaying = true;
+      if (mode === 'catchup') { state.playerMode = 'catchup'; state.activeClip = 0; state.countdown = 4; }
+      else { state.playerMode = 'live'; state.activeClip = 3; }
+      document.getElementById('join-modal').classList.add('hidden');
+      renderAll(); startTicker();
+    }
+
+    document.querySelectorAll('.step-btn').forEach(b => b.addEventListener('click', () => { state.view = b.dataset.view; if (state.view === 'player') startTicker(); renderAll(); }));
+    document.querySelectorAll('.tv-tab').forEach(t => t.addEventListener('click', () => { state.view = t.dataset.tvTab; if (state.view === 'player') startTicker(); renderAll(); }));
+    document.getElementById('btn-toggle-companion').addEventListener('click', () => { state.companionVisible = !state.companionVisible; renderAll(); });
+
+    const toggleSpoiler = src => { state.spoilerShield = !state.spoilerShield; renderAll(); showToast(`Spoiler Shield ${state.spoilerShield ? 'ON — live scores hidden' : 'OFF — live scores visible'} (via ${src})`); };
+    document.getElementById('btn-global-spoiler').addEventListener('click', () => toggleSpoiler('Header'));
+    document.getElementById('phone-btn-spoiler').addEventListener('click', () => toggleSpoiler('Mobile Companion'));
+
+    document.querySelectorAll('.pulse-filter-btn').forEach(b => b.addEventListener('click', () => { state.pulseFilter = b.dataset.pulseFilter; renderHome(); }));
+    document.getElementById('tv-view-home').addEventListener('click', e => {
+      const c = e.target.closest('[data-open-event]');
+      if (c) {
+        modalEventId = c.dataset.openEvent;
+        const ev = liveEvents.find(x => x.id === modalEventId);
+        document.getElementById('modal-tag').textContent = `${ev.pulseTag} · ${ev.elapsed}`;
+        document.getElementById('modal-title').textContent = ev.title;
+        document.getElementById('modal-sub').textContent = `${ev.channel} — choose how to join:`;
+        document.getElementById('join-modal').classList.remove('hidden');
+        return;
+      }
+      const d = e.target.closest('[data-open-dvr]');
+      if (d) { state.selectedDvrId = d.dataset.openDvr; state.view = 'library'; state.libTab = 'upnext'; renderAll(); }
+    });
+    document.getElementById('btn-home-goto-library').addEventListener('click', () => { state.view = 'library'; renderAll(); });
+    document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('join-modal').classList.add('hidden'));
+    document.getElementById('modal-opt-catchup').addEventListener('click', () => launchEvent(modalEventId, 'catchup'));
+    document.getElementById('modal-opt-live').addEventListener('click', () => launchEvent(modalEventId, 'live'));
+    document.getElementById('modal-opt-start').addEventListener('click', () => { document.getElementById('join-modal').classList.add('hidden'); state.view = 'library'; state.selectedDvrId = 'dvr-nba'; renderAll(); showToast('Opened full DVR recording with AI Auto-Chapters'); });
+
+    document.getElementById('catchup-segments').addEventListener('click', e => {
+      const s = e.target.closest('[data-clip]'); if (!s) return;
+      state.activeClip = Number(s.dataset.clip); state.playerMode = state.activeClip === 3 ? 'live' : 'catchup'; state.countdown = 4;
+      renderPlayer(); renderCompanion();
+    });
+    document.getElementById('btn-play-pause').addEventListener('click', () => { state.isPlaying = !state.isPlaying; renderPlayer(); });
+    document.getElementById('btn-jump-live').addEventListener('click', () => { state.activeClip = 3; state.playerMode = 'live'; renderPlayer(); renderCompanion(); showToast('Jumped directly to Live broadcast edge'); });
+
+    const setAudio = (track, src) => { state.audioTrack = track; if (state.view !== 'player') state.view = 'player'; renderAll(); showToast(`Audio switched to ${audioProfiles[track].name} (via ${src})`); };
+    document.querySelectorAll('.audio-btn').forEach(b => b.addEventListener('click', () => setAudio(b.dataset.audio, 'TV')));
+    document.querySelectorAll('.phone-audio-opt').forEach(b => b.addEventListener('click', () => setAudio(b.dataset.phoneAudio, 'Mobile Companion')));
+    document.getElementById('btn-multiview-toggle').addEventListener('click', () => { state.multiviewOpen = !state.multiviewOpen; renderPlayer(); });
+
+    document.querySelectorAll('.lib-tab-btn').forEach(b => b.addEventListener('click', () => { state.libTab = b.dataset.libTab; renderLibrary(); }));
+    document.getElementById('smart-library-list').addEventListener('click', e => {
+      const dis = e.target.closest('[data-dismiss-dvr]');
+      if (dis) { state.dismissedIds.push(dis.dataset.dismissDvr); state.lastDismissed = dis.dataset.dismissDvr; renderAll(); showToast('Marked watched & removed from Up Next (kept in 9-mo archive)', true); return; }
+      const sel = e.target.closest('[data-select-dvr]');
+      if (sel) { state.selectedDvrId = sel.dataset.selectDvr; renderLibrary(); return; }
+      if (e.target.id === 'btn-restore-lib') { state.dismissedIds = []; state.selectedDvrId = 'dvr-nba'; renderAll(); }
+    });
+    document.getElementById('tv-toast-undo').addEventListener('click', () => {
+      if (state.lastDismissed) { state.dismissedIds = state.dismissedIds.filter(i => i !== state.lastDismissed); state.lastDismissed = null; renderAll(); document.getElementById('tv-toast').classList.add('hidden'); }
+    });
+    document.getElementById('toggle-auto-skip').addEventListener('change', e => { state.autoSkipAds = e.target.checked; renderLibrary(); showToast(state.autoSkipAds ? 'AI Commercial Skip enabled for DVR playback' : 'Showing commercial chapter markers'); });
+    document.getElementById('chapter-inspector').addEventListener('click', e => {
+      const ch = e.target.closest('[data-jump-chapter]'); if (!ch) return;
+      const sel = dvrLibrary.find(d => d.id === state.selectedDvrId) || dvrLibrary[0];
+      const item = sel.chapters[Number(ch.dataset.jumpChapter)];
+      showToast(`Jumped to "${item.name}" (${item.start}) in ${sel.title}`);
+    });
+    document.getElementById('smart-rules-list').addEventListener('change', e => {
+      const r = state.rules.find(x => x.id === e.target.dataset.ruleId);
+      if (r) { r.enabled = e.target.checked; if (r.id === 'r4') { state.spoilerShield = r.enabled; renderAll(); } showToast(`Rule updated: ${r.title} (${r.enabled ? 'ON' : 'OFF'})`); }
+    });
+
+    document.getElementById('phone-btn-catchup').addEventListener('click', () => { launchEvent(state.selectedEventId, 'catchup'); showToast('Launched 90s AI Catch-Up Reel on Living Room TV from phone'); });
+    document.getElementById('phone-jump-nfl').addEventListener('click', () => { launchEvent('nfl-sf-sea', 'catchup'); showToast('Tuned Living Room TV to 49ers @ Seahawks (AI Catch-Up)'); });
+    document.getElementById('phone-jump-lib').addEventListener('click', () => { state.view = 'library'; state.libTab = 'upnext'; renderAll(); showToast('Opened Smart Library on Living Room TV'); });
+    document.getElementById('poll-options').addEventListener('click', e => {
+      const b = e.target.closest('.poll-btn'); if (!b) return;
+      const idx = Number(b.dataset.poll);
+      if (state.pollVoted !== null) state.pollCounts[state.pollVoted] -= 1;
+      state.pollVoted = idx; state.pollCounts[idx] += 1; renderCompanion();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const map = { '1': 'home', '2': 'player', '3': 'library', '4': 'strategy' };
+      if (map[e.key]) { state.view = map[e.key]; if (state.view === 'player') startTicker(); renderAll(); }
+      else if (e.key === 'Escape') document.getElementById('join-modal').classList.add('hidden');
+    });
+
+    renderAll(); startTicker();
+  </script>
+</body>
+</html>
